@@ -10,6 +10,7 @@ const TEAMS = [
 const BOOKS = ['DraftKings', 'FanDuel', 'BetMGM', 'Caesars', 'PointsBet']
 const OUTCOMES: ('WIN' | 'LOSS' | 'PUSH')[] = ['WIN', 'LOSS', 'PUSH']
 const STATUSES: ('WIN' | 'LOSS' | 'PUSH' | 'PENDING')[] = ['WIN', 'LOSS', 'PUSH']
+const CLV_CATEGORIES: ('good' | 'bad' | 'neutral')[] = ['good', 'bad', 'neutral']
 
 function pick<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)]
@@ -70,6 +71,9 @@ export function generateSeedBets(targetCount: number, startDate?: string): Bet[]
       units,
       confidence: clampConfidence(Math.random() * 40 + 55),
       risk: odds < -150 ? 'high' as const : odds < -110 ? 'medium' as const : 'low' as const,
+      clvCategory: pick(CLV_CATEGORIES),
+      clvPercent: parseFloat((Math.random() * 8 - 4).toFixed(1)),
+      steamMove: Math.random() > 0.75,
       category: 'mlb',
       reasoning: `Auto-seeded: ${homeWon ? home : away} vs ${homeWon ? away : home} (${status})`,
       status,

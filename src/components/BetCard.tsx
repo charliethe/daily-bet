@@ -56,7 +56,7 @@ export default function BetCard({ bet, expanded, onToggle }: BetCardProps) {
               {bet.profitLoss ? `${bet.profitLoss > 0 ? '+' : ''}${bet.profitLoss.toFixed(2)}u` : `${bet.units}u`}
             </span>
             <span className={`text-[10px] ${riskColors[bet.risk]}`}>{bet.risk} risk</span>
-            {clvBadge.label !== 'Standard' && (
+            {clvBadge.label !== 'No Data' && (
               <div className={`px-1.5 py-0.5 rounded text-[10px] leading-3 ${clvBadge.color}`}>
                 {clvBadge.label}
               </div>
@@ -68,7 +68,7 @@ export default function BetCard({ bet, expanded, onToggle }: BetCardProps) {
           <div className="flex-1 bg-zinc-700/60 rounded-full h-1">
             <div
               className="bg-emerald-500 h-1 rounded-full transition-all"
-              style={{ width: `${bet.confidence * 10}%` }}
+              style={{ width: `${Math.min(bet.confidence, 10) * 10}%` }}
             />
           </div>
           <span className="text-[10px] text-zinc-500 tabular-nums">{bet.confidence}/10</span>
