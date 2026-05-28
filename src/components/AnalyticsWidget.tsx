@@ -10,6 +10,8 @@ interface AnalyticsWidgetProps {
 }
 
 export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsWidgetProps) {
+  const hasData = data && data.length > 0 && data.some((d) => d.value !== 0)
+
   return (
     <div className="card-compact p-3.5">
       <h3 className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-3">{title}</h3>
@@ -30,7 +32,7 @@ export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsW
         </div>
       )}
 
-      {type === 'bar' && data && (
+      {type === 'bar' && hasData && (
         <ResponsiveContainer width="100%" height={160}>
           <BarChart data={data}>
             <XAxis dataKey="name" tick={{ fill: '#a1a1aa', fontSize: 10 }} axisLine={false} tickLine={false} dy={4} />
@@ -44,7 +46,7 @@ export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsW
         </ResponsiveContainer>
       )}
 
-      {type === 'pie' && data && (
+      {type === 'pie' && hasData && (
         <ResponsiveContainer width="100%" height={160}>
           <PieChart>
             <Pie
@@ -66,6 +68,10 @@ export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsW
             />
           </PieChart>
         </ResponsiveContainer>
+      )}
+
+      {type !== 'stat' && !hasData && (
+        <p className="text-xs text-zinc-600 text-center py-8">No data</p>
       )}
     </div>
   )

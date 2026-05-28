@@ -40,6 +40,7 @@ export default function AnalyticsPage() {
     })
     return { name, value: dayBets.reduce((s, b) => s + (b.profitLoss || 0), 0) }
   })
+  const hasWeeklyData = weeklyPnL.some((d) => d.value !== 0)
 
   const categories = new Map<string, number>()
   for (const b of bets) {
@@ -62,13 +63,16 @@ export default function AnalyticsPage() {
   return (
     <div className="dashboard-container py-4 md:py-6">
       <div className="flex items-center justify-between mb-5">
-        <h1 className="text-base font-semibold text-white">Analytics</h1>
-        <span className="text-xs text-zinc-500">{bets.length} bets tracked</span>
+        <div>
+          <h1 className="text-base font-semibold text-white">Analytics</h1>
+          <p className="text-xs text-zinc-500 mt-0.5">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        </div>
+        <span className="text-xs text-zinc-500 tabular-nums">{bets.length} bets tracked</span>
       </div>
 
       {bets.length === 0 && (
         <div className="mb-4 p-3 card-compact text-xs text-zinc-400">
-          No data yet. Load sample data from the Dashboard or place bets to see analytics.
+          No data yet. Visit the Dashboard to load sample data, or place bets to see analytics.
         </div>
       )}
 
@@ -95,23 +99,30 @@ export default function AnalyticsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-5">
-        <AnalyticsWidget title="Daily P&L" type="bar" data={weeklyPnL} />
-        <AnalyticsWidget title="Monthly P&L" type="bar" data={[]} />
-      </div>
+      {hasWeeklyData && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-5">
+          <AnalyticsWidget title="Daily P&L" type="bar" data={weeklyPnL} />
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <AnalyticsWidget title="Bets by Category" type="pie" data={categoryData} />
-        <AnalyticsWidget
-          title="Risk Profile"
-          type="pie"
-          data={[
-            { name: 'Low Risk', value: riskCounts.low },
-            { name: 'Medium Risk', value: riskCounts.medium },
-            { name: 'High Risk', value: riskCounts.high },
-          ]}
-        />
-      </div>
+      {(categoryData.length > 0 || riskCounts.low > 0 || riskCounts.medium > 0 || riskCounts.high > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {categoryData.length > 0 && (
+            <AnalyticsWidget title="Bets by Category" type="pie" data={categoryData} />
+          )}
+          {(riskCounts.low > 0 || riskCounts.medium > 0 || riskCounts.high > 0) && (
+            <AnalyticsWidget
+              title="Risk Profile"
+              type="pie"
+              data={[
+                { name: 'Low Risk', value: riskCounts.low },
+                { name: 'Medium Risk', value: riskCounts.medium },
+                { name: 'High Risk', value: riskCounts.high },
+              ]}
+            />
+          )}
+        </div>
+      )}
     </div>
   )
 }
