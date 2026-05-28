@@ -1,60 +1,36 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import BetCard from '@/components/BetCard'
 import AnalyticsWidget from '@/components/AnalyticsWidget'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import type { Bet } from '@/lib/types'
-
-const sampleBets: Bet[] = [
-  {
-    id: '1', date: '2026-05-28', sport: 'MLB', game: 'NYY @ BOS', market: 'Moneyline', pick: 'NYY',
-    line: 0, odds: -135, book: 'DraftKings', units: 2, confidence: 7, risk: 'medium',
-    category: 'mlb', reasoning: 'Strong pitcher edge', status: 'PENDING', profitLoss: 0,
-    openingOdds: -125, closingOdds: -140, clvPercent: -2.5, clvCategory: 'bad',
-    movementDirection: 'against', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '2', date: '2026-05-28', sport: 'MLB', game: 'HOU @ TEX', market: 'Total', pick: 'Over 8.5',
-    line: 8.5, odds: -110, book: 'FanDuel', units: 1.5, confidence: 6, risk: 'low',
-    category: 'mlb', reasoning: 'Wind blowing out', status: 'PENDING', profitLoss: 0,
-    openingOdds: -110, closingOdds: -115, clvPercent: -1.2, clvCategory: 'bad',
-    movementDirection: 'against', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '3', date: '2026-05-27', sport: 'MLB', game: 'LAD @ SF', market: 'Moneyline', pick: 'LAD',
-    line: 0, odds: -150, book: 'BetMGM', units: 3, confidence: 8, risk: 'medium',
-    category: 'mlb', reasoning: 'Elite pitcher + lineup', status: 'WIN', profitLoss: 2.0,
-    openingOdds: -145, closingOdds: -155, clvPercent: 1.8, clvCategory: 'good',
-    movementDirection: 'towards', steamMove: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-  {
-    id: '4', date: '2026-05-27', sport: 'MLB', game: 'ATL @ PHI', market: 'Spread', pick: 'ATL -1.5',
-    line: -1.5, odds: +140, book: 'Caesars', units: 1, confidence: 5, risk: 'high',
-    category: 'mlb', reasoning: 'Value on plus money', status: 'LOSS', profitLoss: -1.0,
-    openingOdds: +135, closingOdds: +145, clvPercent: 3.2, clvCategory: 'good',
-    movementDirection: 'towards', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-]
-
-const barData = [
-  { name: 'Mon', value: 2.5 }, { name: 'Tue', value: 1.0 }, { name: 'Wed', value: -0.5 },
-  { name: 'Thu', value: 3.0 }, { name: 'Fri', value: -1.5 }, { name: 'Sat', value: 2.0 }, { name: 'Sun', value: 1.5 },
-]
-
-const pieData = [
-  { name: 'Wins', value: 12 }, { name: 'Losses', value: 8 }, { name: 'Pending', value: 4 }, { name: 'Pushes', value: 1 },
-]
+import { loadBets } from '@/lib/bet-store'
 
 export default function DashboardPage() {
   const [expandedBetId, setExpandedBetId] = useState<string | null>(null)
-  const [loading] = useState(false)
+  const [bets, setBets] = useState<Bet[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const pendingBets = sampleBets.filter((b) => b.status === 'PENDING')
-  const recentResults = sampleBets.filter((b) => b.status === 'WIN' || b.status === 'LOSS')
-  const wins = recentResults.filter((b) => b.status === 'WIN').length
-  const totalUnits = recentResults.reduce((sum, b) => sum + (b.profitLoss || 0), 0)
+  useEffect(() => {
+    setBets(loadBets())
+    setLoading(false)
+  }, [])
+
+  const refreshBets = () => setBets(loadBets())
+
+  const pendingBets = bets.filter((b) => b.status === 'PENDING')
+  const settledBets = bets.filter((b) => b.status === 'WIN' || b.status === 'LOSS' || b.status === 'PUSH')
+  const wins = settledBets.filter((b) => b.status === 'WIN').length
+  const losses = settledBets.filter((b) => b.status === 'LOSS').length
+  const pushes = settledBets.filter((b) => b.status === 'PUSH').length
+  const totalUnits = settledBets.reduce((sum, b) => sum + (b.profitLoss || 0), 0)
+  const totalRisked = settledBets.reduce((sum, b) => sum + b.units, 0)
+  const roi = totalRisked > 0 ? (totalUnits / totalRisked) * 100 : 0
+  const ws = settledBets.length > 0 ? Math.round((wins / settledBets.length) * 100) : 0
+
+  const todayBets = pendingBets.filter((b) => b.date === new Date().toISOString().split('T')[0])
 
   if (loading) return <LoadingState message="Loading dashboard..." />
 
@@ -67,37 +43,35 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <AnalyticsWidget
-          title="Today's Record"
+          title="Today"
           type="stat"
           stats={[
-            { label: 'Wins', value: '0' },
-            { label: 'Losses', value: '0' },
+            { label: 'Active Bets', value: String(todayBets.length) },
+            { label: 'Wins', value: String(wins) },
+            { label: 'Losses', value: String(losses) },
             { label: 'Pending', value: String(pendingBets.length) },
-            { label: 'Units', value: '0.0' },
           ]}
         />
         <AnalyticsWidget
-          title="This Week"
+          title="Overall"
           type="stat"
           stats={[
-            { label: 'Wins', value: String(wins) },
-            { label: 'Units', value: `${totalUnits > 0 ? '+' : ''}${totalUnits.toFixed(1)}`, change: '+2.5 vs last week', positive: true },
-            { label: 'Win Rate', value: `${recentResults.length > 0 ? Math.round((wins / recentResults.length) * 100) : 0}%` },
-            { label: 'ROI', value: '8.2%', change: '+3.1%', positive: true },
+            { label: 'Win Rate', value: `${ws}%` },
+            { label: 'Units', value: `${totalUnits > 0 ? '+' : ''}${totalUnits.toFixed(1)}` },
+            { label: 'ROI', value: `${roi > 0 ? '+' : ''}${roi.toFixed(1)}%` },
+            { label: 'Total Bets', value: String(settledBets.length) },
           ]}
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <AnalyticsWidget title="Daily P&L (Week)" type="bar" data={barData} />
-        <AnalyticsWidget title="Bet Distribution" type="pie" data={pieData} />
-      </div>
-
       <div className="mb-6">
-        <h2 className="text-lg font-semibold text-white mb-3">Today&apos;s Bets</h2>
-        {pendingBets.length > 0 ? (
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-lg font-semibold text-white">Today&apos;s Bets</h2>
+          <button onClick={refreshBets} className="text-xs text-zinc-500 hover:text-white transition-colors">Refresh</button>
+        </div>
+        {todayBets.length > 0 ? (
           <div className="space-y-2">
-            {pendingBets.map((bet) => (
+            {todayBets.map((bet) => (
               <BetCard
                 key={bet.id}
                 bet={bet}
@@ -107,15 +81,15 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="No bets today" description="Run a scan to find today's plays." />
+          <EmptyState title="No bets today" description="Go to Today's Card to run a scan and place bets." />
         )}
       </div>
 
       <div>
         <h2 className="text-lg font-semibold text-white mb-3">Recent Results</h2>
-        {recentResults.length > 0 ? (
+        {settledBets.length > 0 ? (
           <div className="space-y-2">
-            {recentResults.map((bet) => (
+            {settledBets.slice(-5).reverse().map((bet) => (
               <BetCard
                 key={bet.id}
                 bet={bet}
@@ -125,7 +99,7 @@ export default function DashboardPage() {
             ))}
           </div>
         ) : (
-          <EmptyState title="No results yet" description="Results will appear after grading." />
+          <EmptyState title="No results yet" description="Place bets first, then grade them on the Results page." />
         )}
       </div>
     </div>

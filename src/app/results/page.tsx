@@ -1,45 +1,72 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import BetCard from '@/components/BetCard'
 import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import type { Bet } from '@/lib/types'
-
-const sampleResults: Bet[] = [
-  {
-    id: 'r1', date: '2026-05-27', sport: 'MLB', game: 'LAD @ SF', market: 'Moneyline', pick: 'LAD',
-    line: 0, odds: -150, book: 'BetMGM', units: 3, confidence: 8, risk: 'medium',
-    category: 'mlb', reasoning: 'Elite pitcher', status: 'WIN', profitLoss: 2.0,
-    clvCategory: 'good', clvPercent: 1.8, movementDirection: 'towards', steamMove: true,
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'r2', date: '2026-05-27', sport: 'MLB', game: 'ATL @ PHI', market: 'Spread', pick: 'ATL -1.5',
-    line: -1.5, odds: +140, book: 'Caesars', units: 1, confidence: 5, risk: 'high',
-    category: 'mlb', reasoning: 'Plus money value', status: 'LOSS', profitLoss: -1.0,
-    clvCategory: 'good', clvPercent: 3.2, movementDirection: 'towards',
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'r3', date: '2026-05-27', sport: 'MLB', game: 'NYY @ BOS', market: 'Total', pick: 'Under 9',
-    line: 9, odds: -110, book: 'DraftKings', units: 2, confidence: 6, risk: 'medium',
-    category: 'mlb', reasoning: 'Strong pitchers', status: 'PUSH', profitLoss: 0,
-    clvCategory: 'neutral', clvPercent: 0.5,
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-  },
-]
+import { loadBets, updateBet } from '@/lib/bet-store'
 
 export default function ResultsPage() {
   const [filter, setFilter] = useState<string>('all')
   const [expandedBetId, setExpandedBetId] = useState<string | null>(null)
-  const [loading] = useState(false)
+  const [bets, setBets] = useState<Bet[]>([])
+  const [loading, setLoading] = useState(true)
+  const [grading, setGrading] = useState(false)
+  const [gradeMsg, setGradeMsg] = useState('')
 
-  const filtered = filter === 'all' ? sampleResults : sampleResults.filter((b) => b.status === filter.toUpperCase())
+  useEffect(() => {
+    setBets(loadBets())
+    setLoading(false)
+  }, [])
 
-  const wins = sampleResults.filter((b) => b.status === 'WIN').length
-  const losses = sampleResults.filter((b) => b.status === 'LOSS').length
-  const pushes = sampleResults.filter((b) => b.status === 'PUSH').length
+  const refreshBets = () => setBets(loadBets())
+
+  const filteredBets = filter === 'all' ? bets : bets.filter((b) => b.status === filter.toUpperCase())
+
+  const wins = bets.filter((b) => b.status === 'WIN').length
+  const losses = bets.filter((b) => b.status === 'LOSS').length
+  const pushes = bets.filter((b) => b.status === 'PUSH').length
+  const pending = bets.filter((b) => b.status === 'PENDING').length
+
+  const handleGrade = async () => {
+    const pendingBets = bets.filter((b) => b.status === 'PENDING' && b.gamePk)
+    if (pendingBets.length === 0) {
+      setGradeMsg('No pending bets with game IDs to grade.')
+      return
+    }
+    setGrading(true)
+    setGradeMsg('')
+    try {
+      const res = await fetch('/api/results/grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: new Date().toISOString().split('T')[0],
+          sport: 'baseball_mlb',
+          bets: pendingBets,
+        }),
+      })
+      const data = await res.json()
+      if (data.results) {
+        for (const result of data.results) {
+          if (result.outcome !== 'PENDING') {
+            updateBet(result.betId, {
+              status: result.outcome as Bet['status'],
+              profitLoss: result.profitLoss,
+              result: result.outcome,
+            })
+          }
+        }
+        refreshBets()
+        setGradeMsg(`Graded ${data.betsGraded} bets. ${data.pendingCount} still pending.`)
+      }
+    } catch (err) {
+      setGradeMsg(`Error: ${err}`)
+    } finally {
+      setGrading(false)
+    }
+  }
 
   if (loading) return <LoadingState message="Loading results..." />
 
@@ -51,10 +78,11 @@ export default function ResultsPage() {
           <span className="text-green-400">{wins}W</span>
           <span className="text-red-400">{losses}L</span>
           <span className="text-yellow-400">{pushes}P</span>
+          <span className="text-blue-400">{pending} Pending</span>
         </div>
       </div>
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         {['all', 'win', 'loss', 'push', 'pending'].map((f) => (
           <button
             key={f}
@@ -66,11 +94,24 @@ export default function ResultsPage() {
             {f}
           </button>
         ))}
+        {pending > 0 && (
+          <button
+            onClick={handleGrade}
+            disabled={grading}
+            className="ml-auto px-4 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-700 text-white rounded-lg text-sm transition-colors flex items-center gap-2"
+          >
+            {grading ? <><span className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" /> Grading...</> : `Grade ${pending} Bets`}
+          </button>
+        )}
       </div>
 
-      {filtered.length > 0 ? (
+      {gradeMsg && (
+        <div className="mb-4 p-3 bg-zinc-800 rounded-lg text-sm text-zinc-300">{gradeMsg}</div>
+      )}
+
+      {filteredBets.length > 0 ? (
         <div className="space-y-2">
-          {filtered.map((bet) => (
+          {filteredBets.map((bet) => (
             <BetCard
               key={bet.id}
               bet={bet}
@@ -80,7 +121,7 @@ export default function ResultsPage() {
           ))}
         </div>
       ) : (
-        <EmptyState title="No results" description="No bets match the current filter." />
+        <EmptyState title="No results" description={bets.length === 0 ? 'Place some bets first on Today\'s Card.' : 'No bets match the current filter.'} />
       )}
     </div>
   )
