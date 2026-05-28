@@ -34,3 +34,18 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #52525b;
 }
+
+.dashboard-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-left: clamp(1rem, 3vw, 3rem);
+  padding-right: clamp(1rem, 3vw, 3rem);
+}
+
+.card-compact {
+  @apply bg-zinc-800/80 border border-zinc-700/50 rounded-lg;
+}
+
+.section-header {
+  @apply text-xs font-semibold text-zinc-500 uppercase tracking-wider;
+}

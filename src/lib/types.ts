@@ -145,6 +145,8 @@ export interface OddsMarket {
   point?: number
   timestamp: string
   lastUpdate: string
+  homeTeam: string
+  awayTeam: string
 }
 
 export interface ScoreResult {
@@ -190,4 +192,5 @@ export interface WebhookResponse {
   recapGenerated: boolean
   errors: string[]
   nextRecommendedAction: string
+  results?: { game: string; plays: unknown[] }[]
 }

@@ -30,7 +30,7 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-zinc-900 text-zinc-100">
         <Navbar />
-        <main className="pt-14 min-h-screen">
+        <main className="pt-12 min-h-screen">
           {children}
         </main>
       </body>

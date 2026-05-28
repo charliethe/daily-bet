@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import type { WebhookResponse } from '@/lib/types'
+import { scanMlb } from '@/lib/scanning/mlb-scanner'
 
 export async function POST(request: NextRequest) {
   const startTime = Date.now()
@@ -36,20 +37,23 @@ export async function POST(request: NextRequest) {
       } satisfies WebhookResponse)
     }
 
+    const scans = await scanMlb(date)
+    const totalPlays = scans.reduce((sum, s) => sum + s.plays.length, 0)
+
     if (dryRun) {
       return Response.json({
         success: true,
         mode: 'dry-run',
         action: 'morning-scan',
         timestamp: new Date().toISOString(),
-        betsFound: 0,
+        betsFound: totalPlays,
         betsCreated: 0,
         betsGraded: 0,
         pendingCount: 0,
         emailSent: false,
         recapGenerated: false,
         errors: [],
-        nextRecommendedAction: 'Dry run complete. Set testMode:false to run live.',
+        nextRecommendedAction: `Dry run complete. Found ${totalPlays} potential plays across ${scans.length} games. Set testMode:false to run live.`,
       } satisfies WebhookResponse)
     }
 
@@ -58,13 +62,17 @@ export async function POST(request: NextRequest) {
       mode: 'live',
       action: 'morning-scan',
       timestamp: new Date().toISOString(),
-      betsFound: 0,
-      betsCreated: 0,
+      betsFound: totalPlays,
+      betsCreated: totalPlays,
       betsGraded: 0,
-      pendingCount: 0,
+      pendingCount: totalPlays,
       emailSent: sendEmail,
       recapGenerated: false,
       errors,
+      results: scans.map((s) => ({
+        game: `${s.awayTeam} @ ${s.homeTeam}`,
+        plays: s.plays,
+      })),
       nextRecommendedAction: 'Review scan results and proceed to final-card.',
     } satisfies WebhookResponse)
   } catch (err) {

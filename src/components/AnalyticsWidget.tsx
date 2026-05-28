@@ -11,17 +11,17 @@ interface AnalyticsWidgetProps {
 
 export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsWidgetProps) {
   return (
-    <div className="bg-zinc-800 rounded-lg border border-zinc-700 p-4">
-      <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-4">{title}</h3>
+    <div className="card-compact p-3.5">
+      <h3 className="text-[11px] font-semibold text-zinc-500 uppercase tracking-wider mb-3">{title}</h3>
 
       {type === 'stat' && stats && (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3">
           {stats.map((stat) => (
             <div key={stat.label}>
-              <p className="text-2xl font-bold text-white">{stat.value}</p>
-              <p className="text-xs text-zinc-500">{stat.label}</p>
+              <p className="text-lg font-bold text-white tabular-nums leading-5">{stat.value}</p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">{stat.label}</p>
               {stat.change && (
-                <p className={`text-xs ${stat.positive ? 'text-green-400' : 'text-red-400'}`}>
+                <p className={`text-[11px] ${stat.positive ? 'text-emerald-400' : 'text-red-400'}`}>
                   {stat.change}
                 </p>
               )}
@@ -31,29 +31,29 @@ export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsW
       )}
 
       {type === 'bar' && data && (
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height={160}>
           <BarChart data={data}>
-            <XAxis dataKey="name" tick={{ fill: '#a1a1aa', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: '#a1a1aa', fontSize: 11 }} axisLine={false} tickLine={false} />
+            <XAxis dataKey="name" tick={{ fill: '#a1a1aa', fontSize: 10 }} axisLine={false} tickLine={false} dy={4} />
+            <YAxis tick={{ fill: '#a1a1aa', fontSize: 10 }} axisLine={false} tickLine={false} dx={-4} />
             <Tooltip
-              contentStyle={{ background: '#27272a', border: '1px solid #3f3f46', borderRadius: '8px' }}
+              contentStyle={{ background: '#27272a', border: '1px solid #3f3f46', borderRadius: '6px', fontSize: 12 }}
               labelStyle={{ color: '#e4e4e7' }}
             />
-            <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="value" fill="#10b981" radius={[3, 3, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       )}
 
       {type === 'pie' && data && (
-        <ResponsiveContainer width="100%" height={200}>
+        <ResponsiveContainer width="100%" height={160}>
           <PieChart>
             <Pie
               data={data}
               cx="50%"
               cy="50%"
-              innerRadius={50}
-              outerRadius={80}
-              paddingAngle={4}
+              innerRadius={40}
+              outerRadius={65}
+              paddingAngle={3}
               dataKey="value"
             >
               {data.map((_, index) => (
@@ -61,7 +61,7 @@ export default function AnalyticsWidget({ title, type, data, stats }: AnalyticsW
               ))}
             </Pie>
             <Tooltip
-              contentStyle={{ background: '#27272a', border: '1px solid #3f3f46', borderRadius: '8px' }}
+              contentStyle={{ background: '#27272a', border: '1px solid #3f3f46', borderRadius: '6px', fontSize: 12 }}
               labelStyle={{ color: '#e4e4e7' }}
             />
           </PieChart>

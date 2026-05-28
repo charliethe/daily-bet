@@ -91,6 +91,23 @@ export default function AutomationPage() {
         </p>
       </div>
 
+      <div className="bg-zinc-800 rounded-lg border border-zinc-700 p-4 mb-6">
+        <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-4">Monitoring</h3>
+        <div className="space-y-3 text-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Health Endpoint</span>
+            <code className="text-emerald-400 text-xs bg-zinc-900 px-2 py-1 rounded">https://betting-control-room.vercel.app/api/health</code>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-zinc-400">Heartbeat (local)</span>
+            <span className="text-emerald-400 text-xs bg-zinc-900 px-2 py-1 rounded">Every 5 min · Windows Task Scheduler</span>
+          </div>
+          <p className="text-xs text-zinc-500 mt-2">
+            To set up UptimeRobot: register at uptimerobot.com → Add New Monitor → HTTP(s) → paste health endpoint → 5 min interval → email/Slack alert on down.
+          </p>
+        </div>
+      </div>
+
       <div className="bg-zinc-800 rounded-lg border border-zinc-700 p-4">
         <h3 className="text-sm font-medium text-zinc-400 uppercase tracking-wider mb-4">Live Test Day Checklist</h3>
         <div className="space-y-2">

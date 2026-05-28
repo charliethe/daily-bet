@@ -43,6 +43,13 @@ export async function fetchOdds(sport: string, region = 'us'): Promise<OddsMarke
   }
 }
 
+function decimalToAmerican(decimal: number): number {
+  if (decimal >= 2) {
+    return Math.round((decimal - 1) * 100)
+  }
+  return Math.round(-100 / (decimal - 1))
+}
+
 function parseOddsResponse(data: OddsApiResponse[]): OddsMarket[] {
   const markets: OddsMarket[] = []
 
@@ -57,10 +64,12 @@ function parseOddsResponse(data: OddsApiResponse[]): OddsMarket[] {
             bookmaker: bookmaker.key,
             marketKey: market.key,
             outcome: outcome.name,
-            price: outcome.price,
+            price: decimalToAmerican(outcome.price),
             point: outcome.point,
             timestamp: game.commence_time,
             lastUpdate: bookmaker.last_update,
+            homeTeam: game.home_team,
+            awayTeam: game.away_team,
           })
         }
       }

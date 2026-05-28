@@ -1,5 +1,5 @@
 import type { Bet, Result } from '../types'
-import { fetchScores, getFinalScore } from '../providers/scores-provider'
+import { fetchScores } from '../providers/scores-provider'
 import { gradeMoneyline, gradeSpread, gradeTotal, gradeTeamTotal } from './props-grader'
 import { gradeF5 } from './f5-grader'
 import { gradeNrfi } from './nrfi-grader'
@@ -18,21 +18,35 @@ export async function gradeBets(
 ): Promise<GradingResult[]> {
   const results: GradingResult[] = []
   const scores = await fetchScores(sport, date)
-  const finalScore = getFinalScore(scores)
 
   for (const bet of bets) {
-    const result = await gradeSingleBet(bet, scores, finalScore)
+    const result = await gradeSingleBet(bet, scores)
     results.push(result)
   }
 
   return results
 }
 
+function findMatchingScore(
+  bet: Bet,
+  scores: { gamePk: string; homeTeam: string; awayTeam: string; homeScore: number; awayScore: number; innings?: { num: number; homeScore: number; awayScore: number }[]; status: string }[]
+): typeof scores[0] | null {
+  const game = bet.game.toLowerCase()
+  const pick = bet.pick?.toLowerCase() || ''
+  return scores.find((s) => {
+    const home = s.homeTeam.toLowerCase()
+    const away = s.awayTeam.toLowerCase()
+    return game.includes(home) || game.includes(away) || pick.includes(home) || pick.includes(away)
+  }) || null
+}
+
 async function gradeSingleBet(
   bet: Bet,
-  scores: { gamePk: string; homeTeam: string; awayTeam: string; homeScore: number; awayScore: number; innings?: { num: number; homeScore: number; awayScore: number }[]; status: string }[],
-  finalScore: { gamePk: string; homeTeam: string; awayTeam: string; homeScore: number; awayScore: number; innings?: { num: number; homeScore: number; awayScore: number }[] } | null
+  scores: { gamePk: string; homeTeam: string; awayTeam: string; homeScore: number; awayScore: number; innings?: { num: number; homeScore: number; awayScore: number }[]; status: string }[]
 ): Promise<GradingResult> {
+  const score = findMatchingScore(bet, scores)
+  const finalScore = score ?? null
+
   if (!finalScore && bet.market !== 'NRFI' && bet.market !== 'YRFI') {
     if (bet.market === 'Moneyline' || bet.market === 'Spread' || bet.market === 'Total' || bet.market === 'Team Total' ||
         bet.market.startsWith('F5 ')) {
@@ -48,23 +62,24 @@ async function gradeSingleBet(
     return Math.round((risk / Math.abs(odds) * 100) * 100) / 100
   }
 
+  if (!finalScore) {
+    return { betId: bet.id, outcome: 'PENDING', profitLoss: 0, notes: 'No final score' }
+  }
+
   switch (bet.market) {
     case 'Moneyline': {
-      if (!finalScore) return { betId: bet.id, outcome: 'PENDING', profitLoss: 0, notes: 'No final score' }
       const outcome = gradeMoneyline(bet.pick, finalScore.homeTeam, finalScore.awayTeam, finalScore.homeScore, finalScore.awayScore)
       profitLoss = outcome === 'WIN' ? calculatePayout(bet.odds, riskAmount) : outcome === 'LOSS' ? -riskAmount : 0
-      return { betId: bet.id, outcome, profitLoss, notes: `Final: ${finalScore.homeTeam} ${finalScore.homeScore} - ${finalScore.awayTeam} ${finalScore.awayScore}` }
+      return { betId: bet.id, outcome, profitLoss, notes: `Final: ${finalScore.awayTeam} ${finalScore.awayScore} @ ${finalScore.homeTeam} ${finalScore.homeScore}` }
     }
 
     case 'Spread': {
-      if (!finalScore) return { betId: bet.id, outcome: 'PENDING', profitLoss: 0, notes: 'No final score' }
       const outcome = gradeSpread(bet.pick, bet.line, finalScore.homeTeam, finalScore.awayTeam, finalScore.homeScore, finalScore.awayScore)
       profitLoss = outcome === 'WIN' ? calculatePayout(bet.odds, riskAmount) : outcome === 'LOSS' ? -riskAmount : 0
-      return { betId: bet.id, outcome, profitLoss, notes: `Final: ${finalScore.homeTeam} ${finalScore.homeScore} - ${finalScore.awayTeam} ${finalScore.awayScore}` }
+      return { betId: bet.id, outcome, profitLoss, notes: `Final: ${finalScore.awayTeam} ${finalScore.awayScore} @ ${finalScore.homeTeam} ${finalScore.homeScore}` }
     }
 
     case 'Total': {
-      if (!finalScore) return { betId: bet.id, outcome: 'PENDING', profitLoss: 0, notes: 'No final score' }
       const totalScore = finalScore.homeScore + finalScore.awayScore
       const outcome = gradeTotal(bet.pick, bet.line, totalScore)
       profitLoss = outcome === 'WIN' ? calculatePayout(bet.odds, riskAmount) : outcome === 'LOSS' ? -riskAmount : 0
@@ -72,7 +87,6 @@ async function gradeSingleBet(
     }
 
     case 'Team Total': {
-      if (!finalScore) return { betId: bet.id, outcome: 'PENDING', profitLoss: 0, notes: 'No final score' }
       const isHome = bet.pick.includes(finalScore.homeTeam)
       const teamScore = isHome ? finalScore.homeScore : finalScore.awayScore
       const outcome = gradeTeamTotal(bet.pick, bet.line, teamScore)
