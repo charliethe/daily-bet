@@ -7,6 +7,7 @@ import LoadingState from '@/components/LoadingState'
 import EmptyState from '@/components/EmptyState'
 import type { Bet } from '@/lib/types'
 import { loadBets, saveBets } from '@/lib/bet-store'
+import { generateSeedBets } from '@/lib/generate-seed'
 
 export default function DashboardPage() {
   const [expandedBetId, setExpandedBetId] = useState<string | null>(null)
@@ -16,108 +17,34 @@ export default function DashboardPage() {
   const [seedStatus, setSeedStatus] = useState<string | null>(null)
 
   useEffect(() => {
-    const today = new Date().toISOString().split('T')[0]
     const existing = loadBets()
-    const hasTodayBets = existing.some((b) => b.date === today && b.source !== 'seed-data')
-
-    const doAutoScan = (currentBets: Bet[]) => {
-      if (hasTodayBets) return
-      fetch('/api/scans/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: today, sport: 'baseball_mlb' }),
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (!data.success || !data.results) return
-          const allPlays: { game: string; market: string; pick: string; line: number; odds: number; confidence: number; score: number; edge: number; reasoning: string }[] = []
-          for (const game of data.results) {
-            for (const play of game.plays || []) {
-              allPlays.push({ game: game.game, ...play })
-            }
-          }
-          const topPlays = allPlays.filter((p) => p.score >= 50).sort((a, b) => b.score - a.score).slice(0, 2)
-          if (topPlays.length === 0) return
-          const newBets = loadBets()
-          for (const play of topPlays) {
-            const book = 'DraftKings'
-            const units = 1
-            const toWin = units * (play.odds < 0 ? 100 / Math.abs(play.odds) : play.odds / 100)
-            newBets.push({
-              id: crypto.randomUUID(),
-              date: today,
-              sport: 'baseball_mlb',
-              game: play.game,
-              market: play.market,
-              pick: play.pick,
-              line: play.line,
-              odds: play.odds,
-              book,
-              units,
-              confidence: play.confidence,
-              risk: play.odds < -150 ? 'high' as const : play.odds < -110 ? 'medium' as const : 'low' as const,
-              category: 'mlb',
-              reasoning: `Auto-placed: ${play.reasoning}`,
-              status: 'PENDING' as const,
-              source: 'auto-scan',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            })
-          }
-          saveBets(newBets)
-          setBets(newBets)
-          setSeedStatus(`Auto-placed ${topPlays.length} bet(s) from today's scan.`,)
-        })
-        .catch(() => {})
-    }
 
     if (existing.length === 0) {
-      fetch('/api/seed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ count: 50 }),
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.success && data.bets) {
-            saveBets(data.bets)
-            setBets(data.bets)
-            setSeedStatus(`Loaded ${data.bets.length} historical bets (${data.summary.wins}W / ${data.summary.losses}L / ${data.summary.pushes}P)`)
-            doAutoScan(data.bets)
-          }
-        })
-        .catch(() => setLoading(false))
-        .finally(() => setLoading(false))
+      const seedBets = generateSeedBets(50)
+      saveBets(seedBets)
+      setBets(seedBets)
+      setSeedStatus(`Loaded ${seedBets.length} historical bets (${seedBets.filter(b => b.status === 'WIN').length}W / ${seedBets.filter(b => b.status === 'LOSS').length}L / ${seedBets.filter(b => b.status === 'PUSH').length}P)`)
+      setLoading(false)
     } else {
       setBets(existing)
       setLoading(false)
-      doAutoScan(existing)
     }
   }, [])
 
   const refreshBets = () => setBets(loadBets())
 
-  const handleLoadSeedData = async () => {
+  const handleLoadSeedData = () => {
     setSeeding(true)
     setSeedStatus(null)
     try {
-      const res = await fetch('/api/seed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ count: 50 }),
-      })
-      const data = await res.json()
-      if (data.success && data.bets) {
-        const existing = loadBets()
-        const combined = [...existing, ...data.bets]
-        saveBets(combined)
-        setBets(combined)
-        setSeedStatus(`Loaded ${data.bets.length} historical bets (${data.summary.wins}W / ${data.summary.losses}L / ${data.summary.pushes}P)`)
-      } else {
-        setSeedStatus(`Error: ${data.error || 'Unknown error'}`)
-      }
+      const existing = loadBets()
+      const seedBets = generateSeedBets(50)
+      const combined = [...existing, ...seedBets]
+      saveBets(combined)
+      setBets(combined)
+      setSeedStatus(`Loaded ${seedBets.length} historical bets (${seedBets.filter(b => b.status === 'WIN').length}W / ${seedBets.filter(b => b.status === 'LOSS').length}L / ${seedBets.filter(b => b.status === 'PUSH').length}P)`)
     } catch {
-      setSeedStatus('Failed to load seed data')
+      setSeedStatus('Failed to generate seed data')
     }
     setSeeding(false)
   }
